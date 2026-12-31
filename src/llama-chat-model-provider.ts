@@ -3,6 +3,7 @@ import axios from 'axios';
 import { StringDecoder } from 'string_decoder';
 import { Readable } from 'stream';
 import { Application } from './application';
+import { getProviderHeaders } from './constants';
 import type { RequestTraceContext } from './llama-server';
 import {
     buildRuntimePropsUrl,
@@ -586,6 +587,7 @@ export class LlamaChatModelProvider implements vscode.LanguageModelChatProvider 
                             headers: {
                                 Authorization: `Bearer ${apiKey}`,
                                 'Content-Type': 'application/json',
+                                ...getProviderHeaders(selectedModel.endpoint),
                             },
                         },
                     };

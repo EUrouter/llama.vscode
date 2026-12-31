@@ -1,7 +1,7 @@
 /// <reference types="mocha" />
 import * as assert from "assert";
 import { suite, test } from "mocha";
-import { IS_RAPID_MLX_SUPPORTED, ModelType, getOpenAiCompDiscovery, isOpenAiCompProviderAvailableForModelType, OPENAI_COMP_DISCOVERY, OPENAI_COMP_PROVIDERS, OpenAiProvidersKeys } from "../../constants";
+import { IS_RAPID_MLX_SUPPORTED, ModelType, getOpenAiCompDiscovery, getProviderHeaders, isOpenAiCompProviderAvailableForModelType, OPENAI_COMP_DISCOVERY, OPENAI_COMP_PROVIDERS, OpenAiProvidersKeys } from "../../constants";
 import { formatOpenAiCompModelItem, selectOpenAiCompModelList } from "../../services/openai-comp-model-item";
 
 suite("OpenAI-compatible model picker", () => {
@@ -390,6 +390,52 @@ suite("OpenAI-compatible model picker", () => {
             { label: "DeepSeek V4.1 Flash", description: "1048576 context", detail: "deepseek-v4.1-flash" },
             { label: "text-embedding-3-small", description: "Context and pricing not provided", detail: "text-embedding-3-small" },
         ]);
+    });
+
+    test("registers EUrouter without a duplicate API version segment", () => {
+        const endpoint = OPENAI_COMP_PROVIDERS[OpenAiProvidersKeys.EUrouter];
+        assert.strictEqual(endpoint, "https://api.eurouter.ai");
+        assert.strictEqual(endpoint + "/v1/models", "https://api.eurouter.ai/v1/models");
+    });
+
+    test("discovers only EUrouter chat and embedding models and preserves the model ID", () => {
+        const discovery = OPENAI_COMP_DISCOVERY[OPENAI_COMP_PROVIDERS[OpenAiProvidersKeys.EUrouter]];
+        assert.ok(discovery?.includeModel);
+        assert.strictEqual(discovery.requireKey, undefined);
+        const items = [
+            { id: "mistral-5-flash", name: "Mistral 5 Flash", context_length: 1048576, supported_api_endpoints: ["chat.completions", "messages"] },
+            { id: "bge-m3", supported_api_endpoints: ["embeddings"] },
+            { id: "image-model", supported_api_endpoints: ["images.generations"] },
+            { id: "rerank-model", supported_api_endpoints: ["rerank"] },
+            { id: "no-endpoints", supported_api_endpoints: null },
+            { id: "unknown" },
+        ].filter(discovery.includeModel).map(formatOpenAiCompModelItem);
+        assert.deepStrictEqual(items, [
+            { label: "Mistral 5 Flash", description: "1048576 context", detail: "mistral-5-flash" },
+            { label: "bge-m3", description: "Context and pricing not provided", detail: "bge-m3" },
+        ]);
+    });
+
+    test("shows euro prices with a euro sign", () => {
+        const pricing = { prompt: "0.000001", completion: "0.000002" };
+        assert.strictEqual(formatOpenAiCompModelItem({ id: "m", pricing: { ...pricing, currency: "EUR" } }).description, "€1.00/M input tokens | €2.00/M output tokens");
+        assert.strictEqual(formatOpenAiCompModelItem({ id: "m", pricing: { ...pricing, currency: "USD" } }).description, "$1.00/M input tokens | $2.00/M output tokens");
+    });
+
+    test("sends the EUrouter app attribution headers only to EUrouter", () => {
+        const headers = {
+            "HTTP-Referer": "https://github.com/ggml-org/llama.vscode",
+            "X-EUrouter-Title": "llama.vscode",
+            "X-EUrouter-Categories": "ide-extension",
+        };
+        const endpoint = OPENAI_COMP_PROVIDERS[OpenAiProvidersKeys.EUrouter];
+        assert.deepStrictEqual(getProviderHeaders(endpoint), headers);
+        assert.deepStrictEqual(getProviderHeaders(endpoint + "/"), headers);
+        for (const key of Object.values(OpenAiProvidersKeys).filter(key => key !== OpenAiProvidersKeys.EUrouter)) {
+            assert.deepStrictEqual(getProviderHeaders(OPENAI_COMP_PROVIDERS[key]), {});
+        }
+        assert.deepStrictEqual(getProviderHeaders("https://api.eurouter.ai.example.invalid"), {});
+        assert.deepStrictEqual(getProviderHeaders(undefined), {});
     });
 
     test("offers a model type restricted provider only for that model type", () => {

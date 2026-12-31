@@ -8,6 +8,7 @@ import {
     DEFAULT_TOKEN_STATS_LABELS,
     formatTokenCount,
     formatTokenPrice,
+    getUsageCostUsd,
     TokenStatsLabels
 } from '../../services/token-stats';
 
@@ -142,5 +143,15 @@ suite('Telegram bot /tokens command', () => {
         assert.strictEqual(msg.split('\n')[1], 'L: 5 u (i 0, c 0, o 0) · p');
         assert.strictEqual(msg.split('\n')[2], 'C: 5 u (i 0, c 0, o 0) · p');
         assert.strictEqual(msg.split('\n')[4], 'x');
+    });
+
+    test('counts only a dollar cost as the price', () => {
+        assert.strictEqual(getUsageCostUsd({ cost: 0.5 }), 0.5);
+        assert.strictEqual(getUsageCostUsd({ cost: 0.5, cost_currency: 'USD' }), 0.5);
+        assert.strictEqual(getUsageCostUsd({ cost: 0.5, cost_currency: 'EUR' }), undefined);
+        assert.strictEqual(getUsageCostUsd({ cost: 0.5, cost_currency: 'EUR', cost_usd: 0.6 }), 0.6);
+        assert.strictEqual(getUsageCostUsd({ cost: 0.5, cost_usd: 0.6 }), 0.5);
+        assert.strictEqual(getUsageCostUsd({ cost_usd: 0.6 }), 0.6);
+        assert.strictEqual(getUsageCostUsd(undefined), undefined);
     });
 });

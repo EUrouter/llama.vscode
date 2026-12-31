@@ -45,6 +45,13 @@ export const formatTokenPrice = (price: number | undefined): string => {
     return "$" + price.toFixed(2);
 };
 
+// The price is shown in dollars, so a cost in another currency is used only when
+// the provider also reports it in dollars.
+export const getUsageCostUsd = (usage: { cost?: number; cost_usd?: number; cost_currency?: string } | undefined): number | undefined => {
+    const dollarCost = (usage?.cost_currency ?? "USD") === "USD" ? usage?.cost : undefined;
+    return dollarCost ?? usage?.cost_usd;
+};
+
 interface TokenStatsLine {
     label: string;
     total: number;

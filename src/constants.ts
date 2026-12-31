@@ -455,6 +455,7 @@ export enum OpenAiProvidersKeys {
   Flatkey = 'Flatkey...',
   DropRouter = 'DropRouter...',
   AiApi = 'AI API (aiapi.network)...',
+  EUrouter = 'EUrouter...',
   RapidMlx = 'Rapid-MLX...',
   Custom = 'Custom...'
 }
@@ -506,6 +507,7 @@ export const OPENAI_COMP_PROVIDERS: Record<OpenAiProvidersKeys, string> = {
   [OpenAiProvidersKeys.Flatkey]: "https://router.flatkey.ai",
   [OpenAiProvidersKeys.DropRouter]: "https://droprouter.com",
   [OpenAiProvidersKeys.AiApi]: "https://api.aiapi.network",
+  [OpenAiProvidersKeys.EUrouter]: "https://api.eurouter.ai",
   ...(IS_RAPID_MLX_SUPPORTED ? { [OpenAiProvidersKeys.RapidMlx]: "http://localhost:8000" } : {}),
   [OpenAiProvidersKeys.Custom]: ""
 } as Record<OpenAiProvidersKeys, string>
@@ -569,6 +571,13 @@ export const OPENAI_COMP_DISCOVERY: Partial<Record<string, OpenAiCompDiscoveryOp
     // The same catalog also lists image, video and audio models.
     includeModel: model => ["text", "embeddings"].includes((model as { type?: string } | null)?.type ?? ""),
   },
+  [OPENAI_COMP_PROVIDERS[OpenAiProvidersKeys.EUrouter]]: {
+    // The same catalog also lists image, audio, rerank and OCR models.
+    includeModel: model => {
+      const endpoints = (model as { supported_api_endpoints?: string[] | null } | null)?.supported_api_endpoints ?? [];
+      return endpoints.includes("chat.completions") || endpoints.includes("embeddings");
+    },
+  },
 };
 
 // Looks up the discovery options of an endpoint, ignoring a trailing slash
@@ -576,6 +585,23 @@ export const OPENAI_COMP_DISCOVERY: Partial<Record<string, OpenAiCompDiscoveryOp
 export function getOpenAiCompDiscovery(endpoint: string | undefined): OpenAiCompDiscoveryOptions | undefined {
   const base = (endpoint ?? "").trim().replace(/\/+$/, "");
   return base ? OPENAI_COMP_DISCOVERY[base] : undefined;
+}
+
+// Extra headers for the model requests to a provider. They are sent only to the
+// endpoint they are listed for.
+const OPENAI_COMP_HEADERS: Partial<Record<string, Record<string, string>>> = {
+  // App attribution: https://www.eurouter.ai/docs/concepts/app-attribution
+  [OPENAI_COMP_PROVIDERS[OpenAiProvidersKeys.EUrouter]]: {
+    "HTTP-Referer": "https://github.com/ggml-org/llama.vscode",
+    "X-EUrouter-Title": "llama.vscode",
+    "X-EUrouter-Categories": "ide-extension",
+  },
+};
+
+// Ignores a trailing slash, like getOpenAiCompDiscovery.
+export function getProviderHeaders(endpoint: string | undefined): Record<string, string> {
+  const base = (endpoint ?? "").trim().replace(/\/+$/, "");
+  return OPENAI_COMP_HEADERS[base] ?? {};
 }
 
 // A provider with a `modelType` is offered only for that model type; a provider

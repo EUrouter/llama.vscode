@@ -7,7 +7,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import type { Readable } from 'stream';
 import { StringDecoder } from 'string_decoder';
-import { ModelType, PERSISTENCE_KEYS, SUPPORTED_AUDIO_FILE_EXTS, SUPPORTED_IMG_FILE_EXTS } from "./constants";
+import { getProviderHeaders, ModelType, PERSISTENCE_KEYS, SUPPORTED_AUDIO_FILE_EXTS, SUPPORTED_IMG_FILE_EXTS } from "./constants";
 import {
     addToStreamCapture,
     buildShellInvocation,
@@ -33,6 +33,7 @@ import {
     StreamedToolCallDelta,
     StreamedToolCallState,
 } from './services/streamed-tool-calls';
+import { getUsageCostUsd } from './services/token-stats';
 
 const STATUS_OK = 200;
 
@@ -183,6 +184,7 @@ export interface LlamaToolsResponse {
         prompt_tokens_details?:any
         cost?:number
         cost_usd?:number
+        cost_currency?:string
     };
 }
 
@@ -502,6 +504,7 @@ export class LlamaServer {
                     headers: {
                         Authorization: `Bearer ${apiKey}`,
                         "Content-Type": "application/json",
+                        ...getProviderHeaders(model.endpoint),
                         ...(model.endpoint?.includes("orcarouter.ai") ? { "X-OrcaRouter-Include-Cost": true } : {}),
                     },
                 };
@@ -1204,7 +1207,7 @@ private createGetSummaryRequestPayload(messages: ChatMessage[], model: string) {
                                 responseData.usage?.prompt_tokens,
                                 responseData.usage?.completion_tokens,
                                 responseData.usage?.prompt_tokens_details?.cached_tokens, 
-                                responseData.usage?.cost??responseData.usage?.cost_usd
+                                getUsageCostUsd(responseData.usage)
                             );
                             this.app.llamaWebviewProvider.updateRequestsInfoInView()
                         }
@@ -1445,6 +1448,7 @@ private createGetSummaryRequestPayload(messages: ChatMessage[], model: string) {
                         headers: {
                             Authorization: `Bearer ${apiKey}`,
                             "Content-Type": "application/json",
+                            ...getProviderHeaders(selectedModel.endpoint),
                         },
                     }
                 }
@@ -1767,6 +1771,7 @@ private createGetSummaryRequestPayload(messages: ChatMessage[], model: string) {
                         headers: {
                             Authorization: `Bearer ${apiKey}`,
                             "Content-Type": "application/json",
+                            ...getProviderHeaders(selectedModel.endpoint),
                         },
                     };
                 }

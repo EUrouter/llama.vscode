@@ -8,6 +8,7 @@ export interface OpenAiCompModel {
     pricing?: {
         prompt?: number | string | null;
         completion?: number | string | null;
+        currency?: string | null;
     } | null;
 }
 
@@ -37,8 +38,9 @@ export function formatOpenAiCompModelItem(model: OpenAiCompModel): QuickPickItem
     if (Number.isFinite(context) && context > 0) metadata.push(`${model.context_length} context`);
     const inputPrice = pricePerMillion(model.pricing?.prompt);
     const outputPrice = pricePerMillion(model.pricing?.completion);
-    if (inputPrice !== undefined) metadata.push(`$${inputPrice}/M input tokens`);
-    if (outputPrice !== undefined) metadata.push(`$${outputPrice}/M output tokens`);
+    const currencySign = model.pricing?.currency === "EUR" ? "€" : "$";
+    if (inputPrice !== undefined) metadata.push(`${currencySign}${inputPrice}/M input tokens`);
+    if (outputPrice !== undefined) metadata.push(`${currencySign}${outputPrice}/M output tokens`);
     return {
         label: model.name || model.id,
         description: metadata.join(" | ") || "Context and pricing not provided",
